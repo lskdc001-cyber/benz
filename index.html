@@ -626,6 +626,7 @@ function calc(){
   document.getElementById('d-bond').textContent = (bondRate===0) ? '면제' : won(bond);
   document.getElementById('d-regtotal').textContent=won(regTotal);
   document.getElementById('grand').textContent=won(grand)+'원';
+  if(typeof setPrintTitle==='function') setPrintTitle();
 }
 ['car','region','year','color','interior','promo','bonddc','taxfreeChk','fleet','retTev','retNon','tradein','conquest','repairhist','highmile','sme','extwarranty','acqSupChk'].forEach(id=>{
   document.getElementById(id).addEventListener('input',calc);
@@ -718,26 +719,30 @@ function printWithYear(){
   window.print();
 }
 /* 인쇄·PDF 파일명: 「현금견적서_고객명_날짜_차종」, 고객명 없으면 「현금견적서_날짜_차종」 (파일명 = 문서 제목) */
-var _origTitle=document.title, _titleSet=false;
 function printFileName(){
   var el=document.getElementById('cuName');
   var name=el?String(el.value||'').split('·')[0].trim():'';
   var car=DATA[+carSel.value], d=new Date();
   var ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-  var carName=car?shortCar(car.name):'';
+  var carName=car?String(car.name||'').replace(' [MY27·개소세5%]',' (MY27)'):'';
   var fn=['현금견적서',name,ymd,carName].filter(Boolean).join('_');
   return fn.replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
 }
+/* 크롬은 인쇄창이 열린 직후 afterprint가 먼저 발생해, 제목을 되돌리면 '저장' 시점엔 원래 제목이 쓰임.
+   → 제목을 인쇄 때만 바꾸지 않고, 고객명·차종이 바뀔 때마다 항상 파일명 형태로 유지 */
 function setPrintTitle(){
-  var fn=printFileName();
-  if(fn){ document.title=fn; _titleSet=true; }
+  var fn=''; try{ fn=printFileName(); }catch(e){ return; }
+  if(fn && document.title!==fn){ document.title=fn; }
 }
-function restorePrintTitle(){ if(_titleSet){ document.title=_origTitle; _titleSet=false; } }
 window.addEventListener('beforeprint',setPrintTitle);
 window.addEventListener('afterprint',function(){
   if(_savedYear!==null){ ySel.value=_savedYear; _savedYear=null; }
-  setTimeout(restorePrintTitle,500);
 });
+['cuName','car'].forEach(function(id){
+  var el=document.getElementById(id); if(!el) return;
+  el.addEventListener('input',setPrintTitle); el.addEventListener('change',setPrintTitle);
+});
+setTimeout(setPrintTitle,0);
 function openBrowserModal(){ document.getElementById('browserModal').style.display='flex'; }
 function closeBrowserModal(){ document.getElementById('browserModal').style.display='none'; }
 function copyUrl(ev){
@@ -1090,6 +1095,7 @@ function crmRefresh(){
   $('bookCnt').textContent=db.customers.length?'('+db.customers.length+')':'';
   const name=$('cuName').value.trim(), phone=$('cuPhone').value;
   $('cuPrint').textContent=name?name+' 고객님':'';
+  if(typeof setPrintTitle==='function') setPrintTitle();
   const box=$('cuMatch');
   if(CLOUD&&!acct){ box.innerHTML='<span class="new">구글 로그인</span> 하면 고객 견적이 본인 구글 드라이브에 저장되어 폰·PC에서 함께 보입니다. 다른 담당자는 볼 수 없습니다.'; return; }
   if(!name&&!digitsOf(phone)){ box.innerHTML=''; return; }
