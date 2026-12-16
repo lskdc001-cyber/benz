@@ -714,10 +714,29 @@ function printWithYear(){
   var car=DATA[+carSel.value];
   _savedYear=ySel.value;
   if(car && /개소세5%|MY27/.test(car.name)){ ySel.value='MY 2027'; }
+  setPrintTitle();
   window.print();
 }
+/* 인쇄·PDF 파일명: 「현금견적서_고객명_날짜_차종」, 고객명 없으면 「현금견적서_날짜_차종」 (파일명 = 문서 제목) */
+var _origTitle=document.title, _titleSet=false;
+function printFileName(){
+  var el=document.getElementById('cuName');
+  var name=el?String(el.value||'').split('·')[0].trim():'';
+  var car=DATA[+carSel.value], d=new Date();
+  var ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  var carName=car?shortCar(car.name):'';
+  var fn=['현금견적서',name,ymd,carName].filter(Boolean).join('_');
+  return fn.replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+}
+function setPrintTitle(){
+  var fn=printFileName();
+  if(fn){ document.title=fn; _titleSet=true; }
+}
+function restorePrintTitle(){ if(_titleSet){ document.title=_origTitle; _titleSet=false; } }
+window.addEventListener('beforeprint',setPrintTitle);
 window.addEventListener('afterprint',function(){
   if(_savedYear!==null){ ySel.value=_savedYear; _savedYear=null; }
+  setTimeout(restorePrintTitle,500);
 });
 function openBrowserModal(){ document.getElementById('browserModal').style.display='flex'; }
 function closeBrowserModal(){ document.getElementById('browserModal').style.display='none'; }
