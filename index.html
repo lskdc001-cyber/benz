@@ -319,6 +319,10 @@
         <div class="sec-h">등록비용</div>
         <table class="q">
           <tr><td class="lbl">취득세 (7%)</td><td class="val" id="d-acq">—</td></tr>
+          <tr id="acqSupRow" style="display:none;">
+            <td><label class="chk"><input type="checkbox" id="acqSupChk" checked> 취등록세 지원 (CLA·GLC · ~2026.12.31)</label></td>
+            <td class="val" id="d-acqsup">—</td>
+          </tr>
           <tr><td class="lbl">공채 (할인)</td><td class="val" id="d-bond">—</td></tr>
           <tr class="no-print"><td class="lbl">공채 할인율 (%)</td><td class="val"><input type="number" id="bonddc" class="smallN" value="17.8" min="0" max="100" step="0.1"></td></tr>
           <tr><td class="lbl">등록부대비용</td><td class="val" id="d-misc">90,000</td></tr>
@@ -504,6 +508,8 @@ mdcEl.addEventListener('input',function(){
 });
 mdcEl.addEventListener('blur',function(){ if(this.value.trim()===''){ this.value='0'; calc(); } });
 
+const ACQ_SUP_AMT=1400000;
+const ACQ_SUP_END=new Date('2026-12-31T23:59:59+09:00').getTime();
 function calc(){
   const car=DATA[+carSel.value];
   const price=car.price;
@@ -533,11 +539,15 @@ function calc(){
   const promo=Math.round((price+opt)*discRate)+manualDc;
   const buyTotal=Math.floor((price - (taxfree+promo) + opt)/10000)*10000;
   const acq=Math.round(buyTotal/1.1*0.07);
+  // CLA·GLC 취등록세 140만원 지원 (2026.12.31 23:59 KST까지, 현금 견적)
+  const acqSupElig=/CLA|GLC/.test(car.name||'') && Date.now() <= ACQ_SUP_END;
+  const acqSupOn=acqSupElig && document.getElementById('acqSupChk').checked;
+  const acqSup=acqSupOn ? Math.min(ACQ_SUP_AMT, acq) : 0;
   const bond=Math.round(buyTotal/1.1*bondRate*bondDc);
   const misc=90000;
-  const regTotal=acq+bond+misc;
+  const regTotal=acq-acqSup+bond+misc;
   const grand=buyTotal+regTotal;
-  LAST={price,opt,taxfree,promo,discRate,manualDc,buyTotal,acq,bond,regTotal,grand};
+  LAST={price,opt,taxfree,promo,discRate,manualDc,buyTotal,acq,acqSup,bond,regTotal,grand};
 
   document.getElementById('m-price').textContent=won(price)+'원';
   document.getElementById('m-buy').textContent=won(buyTotal)+'원';
@@ -565,11 +575,15 @@ function calc(){
   document.getElementById('discHint').innerHTML=_hints.join('  /  ');
   document.getElementById('d-buytotal').textContent=won(buyTotal);
   document.getElementById('d-acq').textContent=won(acq);
+  document.getElementById('acqSupRow').style.display=acqSupElig?'':'none';
+  const asEl=document.getElementById('d-acqsup');
+  if(acqSupOn){ asEl.textContent='-'+won(acqSup); asEl.style.color='var(--success)'; }
+  else { asEl.textContent='미적용'; asEl.style.color='var(--hint)'; }
   document.getElementById('d-bond').textContent = (bondRate===0) ? '면제' : won(bond);
   document.getElementById('d-regtotal').textContent=won(regTotal);
   document.getElementById('grand').textContent=won(grand)+'원';
 }
-['car','region','year','color','interior','promo','bonddc','taxfreeChk','fleet','retTev','retNon','tradein','conquest','repairhist','highmile','sme','extwarranty'].forEach(id=>{
+['car','region','year','color','interior','promo','bonddc','taxfreeChk','fleet','retTev','retNon','tradein','conquest','repairhist','highmile','sme','extwarranty','acqSupChk'].forEach(id=>{
   document.getElementById(id).addEventListener('input',calc);
   document.getElementById(id).addEventListener('change',calc);
 });
@@ -589,6 +603,7 @@ function resetForm(){
   document.getElementById('highmile').checked=false;
   document.getElementById('sme').checked=false;
   document.getElementById('extwarranty').checked=false;
+  document.getElementById('acqSupChk').checked=true;
   optEl.value='0'; mdcEl.value='0'; calc();
   if(typeof crmClear==='function') crmClear();
 }
@@ -935,7 +950,7 @@ function getInputs(){
     promo:+$('promo').value||0, fleet:+$('fleet').value||0, bonddc:+$('bonddc').value||0, opt:optVal(), manualdc:mdcVal(),
     taxfree:$('taxfreeChk').checked, retTev:$('retTev').checked, retNon:$('retNon').checked, tradein:$('tradein').checked,
     conquest:$('conquest').checked, repairhist:$('repairhist').checked, highmile:$('highmile').checked, sme:$('sme').checked,
-    extwarranty:$('extwarranty').checked
+    extwarranty:$('extwarranty').checked, acqsup:$('acqSupChk').checked
   };
 }
 function applyInputs(i){
@@ -952,6 +967,7 @@ function applyInputs(i){
   });
   optEl.value=(+i.opt||0).toLocaleString('ko-KR');
   mdcEl.value=(+i.manualdc||0).toLocaleString('ko-KR');
+  $('acqSupChk').checked=(i.acqsup!==false);
   calc(); return true;
 }
 
