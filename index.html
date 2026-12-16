@@ -258,7 +258,7 @@
 
     <div class="grid g2" style="margin-top:8px;">
       <div><label class="fld">③ Fleet (%) · Stackable</label><input type="number" id="fleet" value="0" min="0" max="30" step="0.5"></div>
-      <div></div>
+      <div><label class="fld">⑨ 추가 할인 (금액 · 원) · 수기입력</label><input type="text" id="manualdc" inputmode="numeric" value="0" placeholder="예: 500,000"></div>
     </div>
 
     <div class="grid g2" style="margin-top:8px;">
@@ -491,11 +491,24 @@ optEl.addEventListener('input',function(){
   this.setSelectionRange(pos,pos); calc();
 });
 optEl.addEventListener('blur',function(){ if(this.value.trim()===''){ this.value='0'; calc(); } });
+const mdcEl=document.getElementById('manualdc');
+function mdcVal(){ return parseInt(mdcEl.value.replace(/[^0-9]/g,''),10)||0; }
+mdcEl.addEventListener('input',function(){
+  const caret=this.selectionStart, before=this.value;
+  const digits=this.value.replace(/[^0-9]/g,'');
+  const formatted=digits===''?'':parseInt(digits,10).toLocaleString('ko-KR');
+  this.value=formatted;
+  const diff=formatted.length-before.length;
+  const pos=Math.max(0,(caret||0)+diff);
+  this.setSelectionRange(pos,pos); calc();
+});
+mdcEl.addEventListener('blur',function(){ if(this.value.trim()===''){ this.value='0'; calc(); } });
 
 function calc(){
   const car=DATA[+carSel.value];
   const price=car.price;
   const opt=optVal();
+  const manualDc=mdcVal();
   const cashRate=(+document.getElementById('promo').value||0)/100;
   const fleetRate=(+document.getElementById('fleet').value||0)/100;
   const retention=(document.getElementById('retTev').checked?0.02:0)+(document.getElementById('retNon').checked?0.01:0);
@@ -517,14 +530,14 @@ function calc(){
   const taxfreeOn=document.getElementById('taxfreeChk').checked;
 
   const taxfree = taxfreeOn ? Math.round(price/1.1*0.10) : 0;
-  const promo=Math.round((price+opt)*discRate);
+  const promo=Math.round((price+opt)*discRate)+manualDc;
   const buyTotal=Math.floor((price - (taxfree+promo) + opt)/10000)*10000;
   const acq=Math.round(buyTotal/1.1*0.07);
   const bond=Math.round(buyTotal/1.1*bondRate*bondDc);
   const misc=90000;
   const regTotal=acq+bond+misc;
   const grand=buyTotal+regTotal;
-  LAST={price,opt,taxfree,promo,discRate,buyTotal,acq,bond,regTotal,grand};
+  LAST={price,opt,taxfree,promo,discRate,manualDc,buyTotal,acq,bond,regTotal,grand};
 
   document.getElementById('m-price').textContent=won(price)+'원';
   document.getElementById('m-buy').textContent=won(buyTotal)+'원';
@@ -542,9 +555,9 @@ function calc(){
   if(repairHist) _parts.push('Repair History 1%');
   if(highMile) _parts.push('High Mileage 1%');
   if(smeRate) _parts.push('S-Class SME 2%');
-  document.getElementById('d-promorate').textContent = extraRate>0
-    ? '('+_parts.join(' + ')+' = '+(discRate*100).toFixed(1)+'%)'
-    : '('+(discRate*100).toFixed(1)+'%)';
+  let _rateTxt = extraRate>0 ? _parts.join(' + ')+' = '+(discRate*100).toFixed(1)+'%' : (discRate*100).toFixed(1)+'%';
+  if(manualDc) _rateTxt += ' + 추가 '+won(manualDc)+'원';
+  document.getElementById('d-promorate').textContent='('+_rateTxt+')';
   let _hints=[];
   if(conquestWarn) _hints.push('<span style="color:#d32f2f; font-weight:700;">⚠ Conquest는 GLC·GLE 차종만 적용 대상입니다 (현재 차종 비해당)</span>');
   if(smeWarn) _hints.push('<span style="color:#d32f2f; font-weight:700;">⚠ SME는 S-Class 차종만 적용 대상입니다 (현재 차종 비해당)</span>');
@@ -576,7 +589,7 @@ function resetForm(){
   document.getElementById('highmile').checked=false;
   document.getElementById('sme').checked=false;
   document.getElementById('extwarranty').checked=false;
-  optEl.value='0'; calc();
+  optEl.value='0'; mdcEl.value='0'; calc();
   if(typeof crmClear==='function') crmClear();
 }
 const d=new Date();
@@ -919,7 +932,7 @@ function crmVisibility(){
 function getInputs(){
   return {
     car:DATA[+carSel.value].name, region:REGIONS[+regSel.value][0], year:(/개소세5%|MY27/.test(DATA[+carSel.value].name)?'MY 2027':ySel.value), color:cSel.value, interior:iSel.value,
-    promo:+$('promo').value||0, fleet:+$('fleet').value||0, bonddc:+$('bonddc').value||0, opt:optVal(),
+    promo:+$('promo').value||0, fleet:+$('fleet').value||0, bonddc:+$('bonddc').value||0, opt:optVal(), manualdc:mdcVal(),
     taxfree:$('taxfreeChk').checked, retTev:$('retTev').checked, retNon:$('retNon').checked, tradein:$('tradein').checked,
     conquest:$('conquest').checked, repairhist:$('repairhist').checked, highmile:$('highmile').checked, sme:$('sme').checked,
     extwarranty:$('extwarranty').checked
@@ -938,6 +951,7 @@ function applyInputs(i){
     $(k==='taxfree'?'taxfreeChk':k).checked=!!i[k];
   });
   optEl.value=(+i.opt||0).toLocaleString('ko-KR');
+  mdcEl.value=(+i.manualdc||0).toLocaleString('ko-KR');
   calc(); return true;
 }
 
@@ -1095,7 +1109,7 @@ function renderBook(){
       const r=x.result||{}, i=x.inputs, opts=[i.year,String(i.color).replace(/^\d+ - /,''),i.interior].join(' · ');
       return '<div class="q-row"><div class="q-l"><div class="q-car">'+esc(shortCar(i.car))+'</div>'
         +'<div class="q-sub">'+fmtTs(x.ts,true)+' · '+esc(opts)+' · 할인 '+((r.discRate||0)*100).toFixed(1)+'%'
-        +(i.opt?' · 옵션 '+won(i.opt):'')+' · '+esc(String(i.region).split(' · ')[0])+'</div>'
+        +(i.opt?' · 옵션 '+won(i.opt):'')+(i.manualdc?' · 추가할인 '+won(i.manualdc):'')+' · '+esc(String(i.region).split(' · ')[0])+'</div>'
         +(x.memo?'<div class="q-memo">'+esc(x.memo)+'</div>':'')+'</div>'
         +'<div class="q-r"><div class="q-amt">'+won(r.grand||0)+'원</div>'
         +'<div class="q-btns"><button class="mini pri" onclick="loadQuote(\''+x.id+'\')">불러오기</button>'
